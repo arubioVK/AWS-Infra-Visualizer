@@ -1,5 +1,21 @@
 import boto3
-from core.models import Resource, Relationship
+import datetime
+from core.models import Resource
+
+def serialize_metadata(obj):
+    """
+    Convierte valores no serializables (datetime, set, etc.) a string.
+    """
+    if isinstance(obj, dict):
+        return {k: serialize_metadata(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [serialize_metadata(i) for i in obj]
+    elif isinstance(obj, (datetime.datetime, datetime.date)):
+        return obj.isoformat()
+    elif isinstance(obj, set):
+        return list(obj)
+    else:
+        return obj
 
 def scan_resources(aws_access_key, aws_secret_key, region="us-east-1"):
     session = boto3.Session(
@@ -13,13 +29,14 @@ def scan_resources(aws_access_key, aws_secret_key, region="us-east-1"):
     instances = ec2.describe_instances()
     for reservation in instances["Reservations"]:
         for instance in reservation["Instances"]:
+            metadata_serializable = serialize_metadata(instance)
             res, created = Resource.objects.update_or_create(
                 aws_id=instance["InstanceId"],
                 defaults={
                     "type": "EC2",
                     "name": instance.get("Tags", [{}])[0].get("Value", ""),
                     "region": region,
-                    "metadata": instance
+                    "metadata": metadata_serializable
                 }
             )
 
@@ -27,13 +44,14 @@ def scan_resources(aws_access_key, aws_secret_key, region="us-east-1"):
     s3 = session.client("s3")
     buckets = s3.list_buckets()
     for bucket in buckets["Buckets"]:
+        metadata_serializable = serialize_metadata(bucket)
         res, created = Resource.objects.update_or_create(
             aws_id=bucket["Name"],
             defaults={
                 "type": "S3",
                 "name": bucket["Name"],
                 "region": region,
-                "metadata": bucket
+                "metadata": metadata_serializable
             }
         )
 
