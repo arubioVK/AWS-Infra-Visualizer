@@ -1,12 +1,15 @@
 from rest_framework import serializers
-from .models import Resource, Relationship
+from core.models import Resource, Relationship
 
 class ResourceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Resource
-        fields = "__all__"
+        fields = ["id", "aws_id", "type", "name", "region"]
 
 class RelationshipSerializer(serializers.ModelSerializer):
+    source = serializers.PrimaryKeyRelatedField(read_only=True)
+    target = serializers.PrimaryKeyRelatedField(read_only=True)
+
     class Meta:
         model = Relationship
-        fields = "__all__"
+        fields = ["id", "source", "target", "relation_type"]
