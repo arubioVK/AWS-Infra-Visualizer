@@ -1,0 +1,52 @@
+version: '3.9'
+
+services:
+  db:
+    image: postgres:15
+    container_name: aws_visualizer_db
+    restart: always
+    environment:
+      POSTGRES_DB: awsdb
+      POSTGRES_USER: awsuser
+      POSTGRES_PASSWORD: awspassword
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  backend:
+    build: ./backend
+    container_name: aws_visualizer_backend
+    restart: always
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./backend:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    environment:
+      - DEBUG=1
+      - DATABASE_NAME=awsdb
+      - DATABASE_USER=awsuser
+      - DATABASE_PASSWORD=awspassword
+      - DATABASE_HOST=db
+      - DATABASE_PORT=5432
+
+  frontend:
+    build: ./frontend
+    container_name: aws_visualizer_frontend
+    restart: always
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: npm run dev -- --host 0.0.0.0
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
